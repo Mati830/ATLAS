@@ -48,6 +48,8 @@ def test_no_leverage():
     r = run(df, AtlasSwing(), CFG, 150)
     assert (r.exposure <= 1.0 + 1e-9).all() and (r.equity > 0).all()
 
+
+
 def test_twr_neutralizes_deposits_and_captures_market_returns():
     """El TWR captura el rendimiento del mercado sin atribuir
     al aporte nuevo los movimientos ocurridos antes de su ingreso.
@@ -69,7 +71,44 @@ def test_twr_neutralizes_deposits_and_captures_market_returns():
 
     assert np.isclose(returns.iloc[0], 0.10)
     assert np.isclose(returns.iloc[1], 0.4666666667)
+
+
+def test_monthly_deposits_enter_once_when_month_changes():
+    import pandas as pd
+
+    dates = pd.to_datetime([
+        "2026-01-29",
+        "2026-01-30",
+        "2026-02-02",
+        "2026-02-03",
+        "2026-03-02",
+    ])
+
+    df = pd.DataFrame({
+        "open": [100.0] * 5,
+        "high": [100.0] * 5,
+        "low": [100.0] * 5,
+        "close": [100.0] * 5,
+    }, index=dates)
+
+    cfg = Config(
+        initial_capital=100.0,
+        monthly_contribution=20.0,
+        costs=Costs(0, 0, 0, 0),
+    )
+
+    result = run(df, HoldCash(), cfg, 0)
+
+    expected = np.array([100.0, 0.0, 20.0, 0.0, 20.0])
+
+    assert np.allclose(result.deposits.to_numpy(), expected)
+    assert np.isclose(result.deposits.sum(), 140.0)
+    assert np.isclose(result.equity.iloc[-1], 140.0)
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):
-            f(); print("ok", n)
+            f()
+            print("ok", n)
+
