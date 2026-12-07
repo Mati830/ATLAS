@@ -48,7 +48,27 @@ def test_no_leverage():
     r = run(df, AtlasSwing(), CFG, 150)
     assert (r.exposure <= 1.0 + 1e-9).all() and (r.equity > 0).all()
 
+def test_twr_neutralizes_deposits_and_captures_market_returns():
+    """El TWR captura el rendimiento del mercado sin atribuir
+    al aporte nuevo los movimientos ocurridos antes de su ingreso.
+    """
+    from types import SimpleNamespace
+    import pandas as pd
+    from atlas.metrics import twr_returns
 
+    idx = pd.date_range("2026-01-01", periods=2, freq="D")
+
+    result = SimpleNamespace(
+        equity=pd.Series([110.0, 242.0], index=idx),
+        deposits=pd.Series([100.0, 110.0], index=idx),
+        open_equity_before_deposit=pd.Series([0.0, 220.0], index=idx),
+        open_equity_after_deposit=pd.Series([100.0, 330.0], index=idx),
+    )
+
+    returns = twr_returns(result)
+
+    assert np.isclose(returns.iloc[0], 0.10)
+    assert np.isclose(returns.iloc[1], 0.4666666667)
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):
