@@ -185,6 +185,21 @@ def test_load_csv_rejects_invalid_dates(tmp_path):
         load_csv(csv)
 
 
+def test_load_csv_rejects_missing_days(tmp_path):
+    from atlas.data import load_csv
+    import pytest
+
+    csv = tmp_path / "dias_faltantes.csv"
+    csv.write_text(
+        "date,open,high,low,close\n"
+        "2026-01-01,100,110,90,105\n"
+        "2026-01-03,105,115,100,110\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError):
+        load_csv(csv)
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):

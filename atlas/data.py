@@ -25,6 +25,14 @@ def load_csv(path) -> pd.DataFrame:
         raise ValueError(f"{path}: faltan columnas {missing}")
    if df.index.has_duplicates:
         raise ValueError(f"{path}: fechas duplicadas")
+   expected_dates = pd.date_range(
+    start=df.index.min(),
+    end=df.index.max(),
+    freq="D",
+  )
+
+   if not df.index.equals(expected_dates):
+    raise ValueError(f"{path}: faltan días en los datos históricos")
    if not np.isfinite(df[REQUIRED].to_numpy(dtype=float)).all():
         raise ValueError(f"{path}: precios faltantes o no finitos")
    if (df[REQUIRED] <= 0).any().any():
