@@ -7,16 +7,38 @@ REQUIRED = ["open", "high", "low", "close"]
 
 
 def load_csv(path) -> pd.DataFrame:
-    df = pd.read_csv(path, parse_dates=["date"]).sort_values("date")
-    df = df.set_index("date")
-    missing = [c for c in REQUIRED if c not in df.columns]
-    if missing:
+   df = pd.read_csv(path)
+   if "date" not in df.columns:
+      raise ValueError(f"{path}: falta la columna date")
+
+   df["date"] = pd.to_datetime(df["date"], errors="coerce")
+
+   if df["date"].isna().any():
+     raise ValueError(f"{path}: fechas inválidas o faltantes")
+   
+   if (df["date"] > pd.Timestamp.now().normalize()).any():
+    raise ValueError(f"{path}: contiene fechas futuras")
+
+   df = df.sort_values("date").set_index("date")
+   missing = [c for c in REQUIRED if c not in df.columns]
+   if missing:
         raise ValueError(f"{path}: faltan columnas {missing}")
-    if df.index.has_duplicates:
+   if df.index.has_duplicates:
         raise ValueError(f"{path}: fechas duplicadas")
-    if (df[REQUIRED] <= 0).any().any():
+   if not np.isfinite(df[REQUIRED].to_numpy(dtype=float)).all():
+        raise ValueError(f"{path}: precios faltantes o no finitos")
+   if (df[REQUIRED] <= 0).any().any():
         raise ValueError(f"{path}: precios <= 0")
-    return df[REQUIRED + (["volume"] if "volume" in df.columns else [])]
+   if (
+    (df["high"] < df[["open", "close"]].max(axis=1)).any()
+    or (df["low"] > df[["open", "close"]].min(axis=1)).any()
+    ):
+        raise ValueError(f"{path}: relaciones OHLC inconsistentes")
+   if "volume" in df.columns:
+        volume = df["volume"].to_numpy(dtype=float)
+        if not np.isfinite(volume).all() or (volume < 0).any():
+            raise ValueError(f"{path}: volumen negativo o no finito")
+   return df[REQUIRED + (["volume"] if "volume" in df.columns else [])]
 
 
 def load_dir(data_dir) -> dict:
@@ -47,5 +69,8 @@ def synthetic(name: str, n_days: int = 2000, seed: int = 0) -> pd.DataFrame:
     return pd.DataFrame(rows, index=idx, columns=["open", "high", "low", "close"])
 
 
+
 def synthetic_set() -> dict:
     return {f"SYN{i}": synthetic(f"SYN{i}", seed=i) for i in (1, 2, 3)}
+
+

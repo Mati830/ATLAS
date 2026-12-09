@@ -105,10 +105,88 @@ def test_monthly_deposits_enter_once_when_month_changes():
     assert np.isclose(result.deposits.sum(), 140.0)
     assert np.isclose(result.equity.iloc[-1], 140.0)
 
+def test_load_csv_rejects_missing_prices(tmp_path):
+    from atlas.data import load_csv
+    import pytest
+
+    csv = tmp_path / "precios.csv"
+    csv.write_text(
+        "date,open,high,low,close,volume\n"
+        "2026-01-01,100,110,90,,500\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError):
+        load_csv(csv)
+
+
+def test_load_csv_rejects_future_dates(tmp_path):
+    from atlas.data import load_csv
+    import pandas as pd
+    import pytest
+
+    future_date = (
+        pd.Timestamp.now().normalize() + pd.Timedelta(days=1)
+    ).strftime("%Y-%m-%d")
+
+    csv = tmp_path / "fechas_futuras.csv"
+    csv.write_text(
+        "date,open,high,low,close\n"
+        f"{future_date},100,110,90,105\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError):
+        load_csv(csv)
+
+
+def test_load_csv_rejects_invalid_ohlc_relationships(tmp_path):
+    from atlas.data import load_csv
+    import pytest
+
+    csv = tmp_path / "precios_invalidos.csv"
+    csv.write_text(
+        "date,open,high,low,close\n"
+        "2026-01-01,100,95,90,105\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError):
+        load_csv(csv)
+
+
+def test_load_csv_rejects_negative_volume(tmp_path):
+    from atlas.data import load_csv
+    import pytest
+
+    csv = tmp_path / "volumen_invalido.csv"
+    csv.write_text(
+        "date,open,high,low,close,volume\n"
+        "2026-01-01,100,110,90,105,-500\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError):
+        load_csv(csv)
+
+
+def test_load_csv_rejects_invalid_dates(tmp_path):
+    from atlas.data import load_csv
+    import pytest
+
+    csv = tmp_path / "fechas_invalidas.csv"
+    csv.write_text(
+        "date,open,high,low,close\n"
+        "fecha_invalida,100,110,90,105\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError):
+        load_csv(csv)
+
 
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):
             f()
             print("ok", n)
-
